@@ -1,0 +1,9 @@
+# watchdog runtime files
+sglang_watchdog/logs/*.log
+sglang_watchdog/logs/*.jsonl
+sglang_watchdog/logs/*.pid
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
