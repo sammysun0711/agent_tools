@@ -1,4 +1,5 @@
-"""Tests for sglang_watchdog proc helpers and data classes."""
+"""Tests for the sglang-watchdog proc helpers and data classes."""
+import importlib.util
 import json as json_mod
 import os
 import subprocess
@@ -8,7 +9,15 @@ import threading
 from pathlib import Path
 import pytest
 
-# All imports from the module under test
+# Load the hyphenated executable under a conventional private module alias.
+WATCHDOG_SCRIPT = Path(__file__).resolve().parents[1] / "sglang-watchdog.py"
+WATCHDOG_SPEC = importlib.util.spec_from_file_location("sglang_watchdog", WATCHDOG_SCRIPT)
+assert WATCHDOG_SPEC is not None and WATCHDOG_SPEC.loader is not None
+WATCHDOG_MODULE = importlib.util.module_from_spec(WATCHDOG_SPEC)
+sys.modules[WATCHDOG_SPEC.name] = WATCHDOG_MODULE
+WATCHDOG_SPEC.loader.exec_module(WATCHDOG_MODULE)
+
+# All imports from the loaded module under test.
 from sglang_watchdog import (
     read_pid_cmdline,
     read_pid_user,
@@ -288,7 +297,7 @@ class TestSmoke:
         proc = subprocess.Popen(
             [
                 sys.executable,
-                "/root/sglang_agent_detect/sglang_watchdog.py",
+                str(WATCHDOG_SCRIPT),
                 "--log", str(log),
                 "--jsonl", str(jsonl),
                 "--skip-docker-check",   # allow running inside Docker for tests
@@ -319,7 +328,7 @@ class TestSmoke:
         proc = subprocess.run(
             [
                 sys.executable,
-                "/root/sglang_agent_detect/sglang_watchdog.py",
+                str(WATCHDOG_SCRIPT),
                 "--log", str(log),
                 "--jsonl", str(jsonl),
             ],

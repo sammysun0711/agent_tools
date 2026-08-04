@@ -1,4 +1,4 @@
-# sglang_watchdog
+# sglang-watchdog
 
 Forensic audit daemon for shared bare-metal GPU servers. Detects and logs which
 user, container, or automated pipeline killed an sglang inference server.
@@ -19,10 +19,10 @@ env vars, parent chain, container ID) at the moment the kill occurs.
 ## Files
 
 ```
-sglang_watchdog/
-├── sglang_watchdog.py        # daemon (single file, no deps)
-├── start_sglang_watchdog.sh  # start helper
-├── stop_sglang_watchdog.sh   # stop helper
+sglang-watchdog/
+├── sglang-watchdog.py        # daemon (single file, no deps)
+├── start-sglang-watchdog.sh  # start helper
+├── stop-sglang-watchdog.sh   # stop helper
 ├── logs/                     # created automatically on first run
 │   ├── sglang_watchdog.log         # human-readable kill events
 │   ├── sglang_watchdog.jsonl       # machine-readable kill events (one JSON per line)
@@ -33,20 +33,20 @@ sglang_watchdog/
 
 ## Usage
 
-Run from the `sglang_watchdog/` directory:
+Run from the `sglang-watchdog/` directory:
 
 ```bash
 # Start
-bash start_sglang_watchdog.sh
+bash start-sglang-watchdog.sh
 
 # Stop
-bash stop_sglang_watchdog.sh
+bash stop-sglang-watchdog.sh
 ```
 
 Or manually:
 
 ```bash
-nohup python3 sglang_watchdog.py >> logs/sglang_watchdog_daemon.log 2>&1 &
+nohup python3 sglang-watchdog.py >> logs/sglang_watchdog_daemon.log 2>&1 &
 echo $! > logs/sglang_watchdog.pid
 
 kill $(cat logs/sglang_watchdog.pid)
@@ -55,7 +55,7 @@ kill $(cat logs/sglang_watchdog.pid)
 Custom log paths:
 
 ```bash
-python3 sglang_watchdog.py --log /path/to/watchdog.log --jsonl /path/to/watchdog.jsonl
+python3 sglang-watchdog.py --log /path/to/watchdog.log --jsonl /path/to/watchdog.jsonl
 ```
 
 ## What It Captures

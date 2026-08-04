@@ -5,13 +5,13 @@ Detects which user/process killed sglang servers on a shared bare-metal host.
 
 Usage (bare-metal root only):
     # Start (run from /root/sglang_agent_detect/)
-    nohup python3 sglang_watchdog.py \
+    nohup python3 sglang-watchdog.py \
         >> logs/sglang_watchdog_daemon.log 2>&1 &
     echo $! > logs/sglang_watchdog.pid
 
     # Stop
     kill $(cat logs/sglang_watchdog.pid)
-    # or: pkill -f sglang_watchdog.py
+    # or: pkill -f sglang-watchdog.py
 """
 
 import argparse
@@ -505,7 +505,7 @@ def _check_not_docker() -> None:
     """Exit with error if running inside a Docker container."""
     if Path("/.dockerenv").exists():
         print(
-            "ERROR: sglang_watchdog must run on bare-metal, not inside Docker.\n"
+            "ERROR: sglang-watchdog must run on bare-metal, not inside Docker.\n"
             "       It cannot see host PIDs from inside a container.\n"
             "       Run it directly on the host as root.",
             file=sys.stderr,
@@ -542,7 +542,7 @@ def main() -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).touch()
 
-    print(f"[sglang_watchdog] Starting. log={args.log}  jsonl={args.jsonl}", flush=True)
+    print(f"[sglang-watchdog] Starting. log={args.log}  jsonl={args.jsonl}", flush=True)
 
     kill_cache = KillCache()
     sglang_registry: dict = {}
@@ -555,7 +555,7 @@ def main() -> None:
     scanner.start()
     watcher.start()
 
-    print("[sglang_watchdog] Running. Ctrl-C or SIGTERM to stop.", flush=True)
+    print("[sglang-watchdog] Running. Ctrl-C or SIGTERM to stop.", flush=True)
     try:
         while True:
             time.sleep(1)
@@ -566,7 +566,7 @@ def main() -> None:
         watcher.stop()
         scanner.join(timeout=2)
         watcher.join(timeout=2)
-        print("[sglang_watchdog] Stopped.", flush=True)
+        print("[sglang-watchdog] Stopped.", flush=True)
 
 
 if __name__ == "__main__":
