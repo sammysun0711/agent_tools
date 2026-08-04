@@ -1,0 +1,4 @@
+interface:
+  display_name: "SGLang Debug Triage"
+  short_description: "Diagnose SGLang crashes, NaNs, and collectives"
+  default_prompt: "Use $sglang-debug-triage to safely reproduce and diagnose an SGLang failure with evidence-backed artifacts."
