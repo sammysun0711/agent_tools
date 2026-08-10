@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Accuracy Debug"
+  short_description: "Replay MiMo agent accuracy failures"
+  default_prompt: "Use $agent-accuracy-debug to preserve and replay a MiMo mini-SWE message prefix and diagnose the response-contract failure."

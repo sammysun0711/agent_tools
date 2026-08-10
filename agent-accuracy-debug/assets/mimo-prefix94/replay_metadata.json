@@ -1,0 +1,48 @@
+{
+  "source_log": "../../swe-bench-experiements/logs/accuracy_int8_no_custom_ar_radix_mtp_no_overlap_tool_canary_fullgraph_20260808T190427Z/miniswe_mi300x_int8_no_custom_ar_radix_mtp_no_overlap_tool_canary_fullgraph_django_14351_step140_20260808T191849Z/django__django-14351/django__django-14351.log",
+  "source_log_sha256": "77422c8ae2ced62f119e73b9e5abd1b51b9f01f064e428eb4948e399a6eb787c",
+  "total_blocks": 118,
+  "no_tool_assistant_block_indices": [
+    94,
+    98,
+    104,
+    110,
+    114
+  ],
+  "selected_no_tool_index": 0,
+  "cut_block_index": 94,
+  "prefix_blocks": 94,
+  "prefix_messages": 94,
+  "last_prefix_roles": [
+    "assistant",
+    "tool",
+    "assistant",
+    "tool",
+    "assistant",
+    "tool",
+    "assistant",
+    "tool",
+    "assistant",
+    "tool",
+    "assistant",
+    "tool"
+  ],
+  "request_parameters": {
+    "model": "/models/MiMo-V2.5-Pro/",
+    "tool_choice": "auto",
+    "parallel_tool_calls": false,
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "max_completion_tokens": 4096,
+    "chat_template_kwargs": {
+      "enable_thinking": true
+    },
+    "return_meta_info": true,
+    "logprobs": true,
+    "seed": null
+  },
+  "artifacts": {
+    "prefix_messages": "assets/mimo-prefix94/prefix_94_messages.json",
+    "chat_completion_request": "assets/mimo-prefix94/request_94_prefix_openai_chat.json"
+  }
+}

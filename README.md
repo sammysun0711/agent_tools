@@ -8,6 +8,7 @@ A collection of reusable forensic and operational tools for collaboration with a
 |------|---------|
 | [`sglang-watchdog`](sglang-watchdog/) | Forensic daemon — detects and logs which user/container/process killed an sglang server |
 | [`sglang-debug-triage`](sglang-debug-triage/) | Agent-neutral workflow and CLI toolkit for SGLang crash, NaN, CUDA Graph, core-dump, pressure, and AITER collective triage |
+| [`agent-accuracy-debug`](agent-accuracy-debug/) | Reusable workflow and deterministic prefix-replay tools for agent accuracy regressions, including no-tool or malformed-tool responses, budget-limit behavior, and serving-configuration A/B |
 
 ## Requirements
 
