@@ -10,7 +10,6 @@
 6. Root cause
 7. Decisive validation
 8. Lessons
-9. Legacy-to-toolkit routing
 
 ## 1. Outcome
 
@@ -141,22 +140,3 @@ cost.
 - Confirm the loaded patched shared object by path and SHA-256 on every worker.
 - Validate an exact one-line correctness fix before bundling unrelated changes.
 - Keep core capture and unfiltered tensor dumping off during repeated tests.
-
-## 9. Legacy-to-toolkit routing
-
-In the original `qwen3.5-core-dump-investigate` workspace, `repro/` records the
-historical incident workflow. Preserve it for exact command reconstruction and
-comparison with archived artifacts. Use the reusable toolkit for new work:
-
-| Historical path | Toolkit path for new work |
-| --- | --- |
-| `repro/run_repro.sh` | `scripts/launch_debug_server.sh` plus `scripts/run_pressure_test.sh` |
-| `repro/launch_server_debug.sh` | `scripts/launch_debug_server.sh`, or `scripts/core/launch_rocm_core_capture.sh` for explicit cores |
-| `repro/analyze_coredump.sh` | `scripts/offline/analyze_rocm_coredump.sh` |
-| `repro/run_aiter_allreduce_request_repro.sh` | `scripts/aiter/run_request_capture.sh` |
-| `repro/run_aiter_allreduce_nan_repro.sh` | `scripts/aiter/run_allreduce_repro.sh` |
-
-Do not mix server ownership, locks, or artifact roots across historical and
-toolkit commands in one experiment. The native pressure benchmark approximates
-the old concurrency client only when its protocol, prompt generation, arrival,
-and lifecycle differences are recorded.
