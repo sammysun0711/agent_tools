@@ -1,0 +1,4 @@
+interface:
+  display_name: "AITER GEMM Tuning"
+  short_description: "Tune and verify AITER dense GEMM dispatch on AMD GPUs"
+  default_prompt: "Use $aiter-gemm-tuning to identify the GEMM my workload calls, tune eligible kernels, and verify the winners against my current AITER dispatch."
