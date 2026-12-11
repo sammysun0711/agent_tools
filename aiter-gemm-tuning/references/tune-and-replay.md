@@ -40,12 +40,15 @@ For ordinary bias-free BF16 linear projections, the public call is `tgemm.mm(x, 
 DENSE="$AITER_SRC/csrc/gemm_a16w16/gemm_a16w16_tune.py"
 printf 'M,N,K,bias,dtype,outdtype,scaleAB,bpreshuffle\n%s,%s,%s,False,torch.bfloat16,torch.bfloat16,False,False\n' \
   "$M" "$N" "$K" > "$WORK/bf16-input.csv"
+# Upstream ROCm/aiter PRs: omit --with-hipblaslt (see portability note below).
 python "$DENSE" -i "$WORK/bf16-input.csv" -o "$WORK/bf16.csv" \
-  --libtype all --with-hipblaslt --mp 1 -o2 "$WORK/bf16-profile.csv"
+  --libtype all -k --shape_grouped --mp 1 -o2 "$WORK/bf16-profile.csv"
 python "$DENSE" -i "$WORK/bf16-input.csv" --run_config "$WORK/bf16.csv"
 ```
 
-This example requests a multi-backend comparison, including the opt-in hipBLASLt search. For an eligible dense FlyDSL-only search, use `--libtype flydsl` with a fresh output path. On checkouts offering the comma-separated backend selector, `--libtype opus,hipblaslt --with-hipblaslt` targets those two alternatives. Verify the returned `libtype`, `solidx`, kernel name and split-K at the public call. A hipBLASLt solution number is specific to its library version and device.
+This example searches all portable backends (`flydsl`, `opus`, `asm`, `skinny`, `triton`, `torch`) without hipBLASLt, matching upstream `ROCm/aiter#8725`.
+
+> **Cross-ROCm `hipBLASLt` portability rule (`ROCm/aiter#8387`, `#8490`, `#8406`):** Do **not** commit `libtype=hipblaslt` rows to upstream `aiter/configs/**`. `hipb_mm` resolves saved `solidx` integers directly against whatever `libhipblaslt` is installed without verifying `kernelName`, so indices tuned on one ROCm build (e.g. ROCm 7.14 / `libhipblaslt 1.4`) can select a different kernel or silently return wrong outputs on another (e.g. ROCm 7.2.4). On upstream `main`, `gradlib/gradlib/GemmTuner.py` is hipBLASLt-only — use `csrc/gemm_a16w16/gemm_a16w16_tune.py --libtype all` without `--with-hipblaslt` instead, and drop any shape where no portable backend beats default `torch` by the requested gain floor under rotating-weight confirmation. Only add `--with-hipblaslt` for pinned single-container or private-fork tuning where `libhipblaslt` is frozen.
 
 ## FP8 per-token/per-channel GEMM
 
@@ -120,3 +123,32 @@ python "$SKILL_DIR/scripts/summarize_pairs.py" pairs.csv --min-gain-pct 3 > summ
 ```
 
 Set `SKILL_DIR` to this skill’s directory. The 3% floor here is an example. The helper reports the median of `100 × (1 − tuned_us / base_us)` across matched pairs, the range of seed medians, and whether the unrounded gain clears the requested floor. Check the reported groups against the requested shapes and conditions. Throughput is `2 × M × N × K / (us × 10⁶)` TFLOP/s.
+
+## Prune redundant exact-M rows and validate merged tables
+
+Both `get_GEMM_config_with_quant_type` (FP8 `a8w8_bpreshuffle`) and `get_GEMM_A16W16_tuned_config` (BF16) resolve `M` by probing `gl ∈ (None, 0, 1)` via `getPaddedM` (`csrc/py_itfs_cu/gemm_common.cu`):
+
+- `gl = None`: exact `M`
+- `gl = 0`: `nextPow2(M)` for `M < 16`; `ceil16(M)` for `M ≤ 256`; `ceil32(M)` for `M ≤ 1024`; `ceil64(M)` for `M ≤ 4096`; `ceil128(M)` for `M > 4096`
+- `gl = 1`: `8192` when `M > 8192 and N > 4096`, else `nextPow2(M)`
+
+When tuning dense sweeps (such as MTP/DFlash verification buckets `M = 4×C` or `8×C`), multiple exact-M rows often pick the exact same `(libtype, kernelId/solidx, splitK, kernelName)` as their `gl=0` / `gl=1` padded-M bucket (e.g. `M=36, 40, 44` matching `M=48`). Before submitting a PR:
+
+1. **Prune only newly added rows** (never pre-existing upstream rows), preferring to drop non-power-of-two / non-multiple-of-16 `M` values first.
+2. **Prove zero dispatch change:** remove a candidate row only if reloading the full merged CSV family (`configs/` + `configs/model_configs/`) yields the **exact same `(libtype, id, splitK, kernelName)` for every `M ∈ [1, 32768]`** for that `(gfx, cu_num, N, K, ...)` key.
+3. **Run static and target-arch runtime checks on the final merged tables:**
+
+```bash
+# Static schema, errRatio, and cross-file shape-collision checks
+python3 -m unittest -v \
+  op_tests.tuning_tests.test_config_shape_collision \
+  op_tests.tuning_tests.test_csv_validation
+
+# Target-arch GPU --run_config verification over the merged tables
+HIP_VISIBLE_DEVICES=0 PYTHONPATH="$AITER_SRC" python3 -m unittest -v \
+  op_tests.tuning_tests.test_run_config.TestRunConfig.test_csrc_bf16
+HIP_VISIBLE_DEVICES=0 PYTHONPATH="$AITER_SRC" python3 -m unittest -v \
+  op_tests.tuning_tests.test_run_config.TestRunConfig.test_a8w8_bpreshuffle
+```
+
+Always confirm borderline candidates with **rotating weights** (exceeding L2/Infinity Cache capacity) in alternating `ABBA` pairs on the same GPU before keeping them; raw tuner runs can occasionally record spurious sub-microsecond timings or cache-warm gains that disappear under cold-weight serving.
