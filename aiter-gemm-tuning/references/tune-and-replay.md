@@ -152,3 +152,38 @@ HIP_VISIBLE_DEVICES=0 PYTHONPATH="$AITER_SRC" python3 -m unittest -v \
 ```
 
 Always confirm borderline candidates with **rotating weights** (exceeding L2/Infinity Cache capacity) in alternating `ABBA` pairs on the same GPU before keeping them; raw tuner runs can occasionally record spurious sub-microsecond timings or cache-warm gains that disappear under cold-weight serving.
+
+## Strict BF16 cancellation check (avoid `bf16ws` / split-K residual loss)
+
+Repository `--run_config` defaults (`err_ratio <= 0.05`) can mask numerical regressions in BF16 split-K kernels that accumulate partial sums in a BF16 workspace (such as `opus_gemm_*_bf16ws_*` or split-K BF16 reductions). On cancellation-heavy inputs (e.g. MoE routers), those kernels can zero out small residuals and fail strict `rtol=atol=0.02` checks (`ROCm/aiter#9445`).
+
+Before submitting any BF16 tuned row, verify **every** changed `(M, N, K)` through `tgemm.mm` against both the deterministic cancellation reproducer and fixed random seeds:
+
+```python
+import torch, torch.nn.functional as F
+from aiter.tuned_gemm import tgemm
+
+def verify_bf16_strict(M: int, N: int, K: int):
+    # 1. Deterministic cancellation check: exact result is 0.125 everywhere
+    A = torch.ones((M, K), dtype=torch.bfloat16, device="cuda")
+    B = torch.ones((N, K), dtype=torch.bfloat16, device="cuda")
+    B[:, K // 2 :] = -1.0
+    B[:, 0] = 1.125
+    out = tgemm.mm(A, B)
+    expected = torch.full((M, N), 0.125, dtype=torch.bfloat16, device="cuda")
+    assert torch.equal(out, expected), (
+        f"({M},{N},{K}) cancellation failed: max_err={(out.float() - 0.125).abs().max().item()}"
+    )
+
+    # 2. Fixed random seeds vs FP32 reference (zero failures at rtol=atol=0.02)
+    for seed in (0, 9445):
+        g = torch.Generator(device="cuda").manual_seed(seed)
+        x = torch.randn((M, K), dtype=torch.bfloat16, device="cuda", generator=g)
+        w = torch.randn((N, K), dtype=torch.bfloat16, device="cuda", generator=g)
+        ref = F.linear(x.float(), w.float()).to(torch.bfloat16)
+        out = tgemm.mm(x, w)
+        bad = int((~torch.isclose(out, ref, rtol=0.02, atol=0.02)).sum().item())
+        assert bad == 0, f"({M},{N},{K}) seed={seed}: {bad} elements outside rtol=atol=0.02"
+```
+
+If a `bf16ws` or split-K candidate fails this check, replace it with an FP32-workspace / non-split-K kernel that passes and clears the gain floor, or drop the row so the shape stays on default `torch`.
